@@ -84,7 +84,7 @@ export function VoicePanel({ open, onClose }: Props) {
       const audioCtx = new AudioContext();
       await audioCtx.resume();
       const source = audioCtx.createMediaStreamSource(stream);
-      const processor = audioCtx.createScriptProcessor(2048, 1, 1);
+      const processor = audioCtx.createScriptProcessor(512, 1, 1);
 
       let nextPlayTime = audioCtx.currentTime;
       const activeNodes = new Set<AudioBufferSourceNode>();
