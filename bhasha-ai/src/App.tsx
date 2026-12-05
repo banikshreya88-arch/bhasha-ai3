@@ -44,6 +44,17 @@ import { ImageStudio } from './components/ImageStudio';
 import { VoicePanel } from './components/VoicePanel';
 import { AuthModal, MoreModesModal, SettingsModal } from './components/Modals';
 
+function isImagePrompt(text: string): boolean {
+  if (/(explain|analy[sz]e|describe|what is in)\s+(this|the)\s+(pic|picture|image|photo)/i.test(text)) {
+    return false;
+  }
+  return (
+    /\b(make|create|generate|draw|paint|render|design|imagine|show)\b.*\b(pic|picture|image|photo|art|artwork|logo|poster|wallpaper|sketch|portrait|illustration)\b/i.test(
+      text
+    ) || /ছবি|আঁক|chobi|tasveer/i.test(text)
+  );
+}
+
 export default function App() {
   const [chats, setChats] = useState<ChatSession[]>(() => loadChats());
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -150,12 +161,7 @@ export default function App() {
     setAttachments([]);
     setStreaming(true);
 
-    if (
-      attachments.length === 0 &&
-      /^(make|create|generate|draw|paint)\s+(a|an|me\s+a)?\s*(pic|picture|image|photo|art|logo|poster)|ছবি\s*(বানাও|আঁকো|তৈরি)|chobi\s*(banao|ako)/i.test(
-        text
-      )
-    ) {
+    if (attachments.length === 0 && isImagePrompt(text)) {
       try {
         const imgRes = await fetch(apiUrl('/api/image'), {
           method: 'POST',
