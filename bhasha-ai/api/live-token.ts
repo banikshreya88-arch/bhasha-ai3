@@ -32,11 +32,22 @@ export default async function handler(req: Request): Promise<Response> {
             systemInstruction: {
               parts: [
                 {
-                  text: `${BHASHA_IDENTITY} Keep spoken replies crisp and conversational.`,
+                  text: `${BHASHA_IDENTITY} Reply in 1-2 short spoken sentences.`,
                 },
               ],
             },
-            generationConfig: { responseModalities: ['AUDIO'] },
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              thinkingConfig: { thinkingBudget: 0 },
+            },
+            realtimeInputConfig: {
+              automaticActivityDetection: {
+                startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+                endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+                prefixPaddingMs: 80,
+                silenceDurationMs: 250,
+              },
+            },
             inputAudioTranscription: {},
             outputAudioTranscription: {},
           },
