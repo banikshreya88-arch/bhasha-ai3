@@ -155,9 +155,10 @@ export function VoicePanel({ open, onClose }: Props) {
         );
       };
 
-      ws.onmessage = (ev) => {
+      ws.onmessage = async (ev) => {
         try {
-          const msg = JSON.parse(String(ev.data)) as {
+          const raw = ev.data instanceof Blob ? await ev.data.text() : String(ev.data);
+          const msg = JSON.parse(raw) as {
             serverContent?: {
               interrupted?: boolean;
               modelTurn?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
