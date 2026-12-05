@@ -65,6 +65,7 @@ export default function App() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [chatImages, setChatImages] = useState<Record<string, string>>({});
   const abortRef = useRef<AbortController | null>(null);
 
   const activeChat = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
@@ -148,6 +149,43 @@ export default function App() {
     setInput('');
     setAttachments([]);
     setStreaming(true);
+
+    if (
+      attachments.length === 0 &&
+      /^(make|create|generate|draw|paint)\s+(a|an|me\s+a)?\s*(pic|picture|image|photo|art|logo|poster)|ছবি\s*(বানাও|আঁকো|তৈরি)|chobi\s*(banao|ako)/i.test(
+        text
+      )
+    ) {
+      try {
+        const imgRes = await fetch(apiUrl('/api/image'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: text, aspectRatio: '1:1' }),
+        });
+        const imgData = (await imgRes.json()) as { dataUrl?: string; error?: string };
+        if (!imgRes.ok || !imgData.dataUrl) throw new Error(imgData.error || 'Image generation failed.');
+        setChatImages((prev) => ({ ...prev, [assistantId]: imgData.dataUrl! }));
+        setChats((prev) =>
+          prev.map((c) =>
+            c.id === chatId
+              ? { ...c, messages: c.messages.map((m) => (m.id === assistantId ? { ...m, content: 'Done.' } : m)) }
+              : c
+          )
+        );
+      } catch (err) {
+        const msg = (err as Error).message || 'Image generation failed.';
+        setChats((prev) =>
+          prev.map((c) =>
+            c.id === chatId
+              ? { ...c, messages: c.messages.map((m) => (m.id === assistantId ? { ...m, content: `Error: ${msg}` } : m)) }
+              : c
+          )
+        );
+      } finally {
+        setStreaming(false);
+      }
+      return;
+    }
 
     const history = [...(chats.find((c) => c.id === chatId)?.messages ?? []), userMsg];
     const controller = new AbortController();
@@ -413,6 +451,18 @@ export default function App() {
                     m.role === 'user' ? 'ml-8 border-sky-400/40' : 'mr-4'
                   }`}
                 >
+                  {chatImages[m.id] && (
+                    <div className="space-y-1.5">
+                      <img src={chatImages[m.id]} alt="Generated" className="w-full max-w-sm rounded-xl" />
+                      <a
+                        href={chatImages[m.id]}
+                        download={`bhasha-${m.id.slice(0, 6)}.png`}
+                        className="inline-flex items-center gap-1 text-xs text-sky-300"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Download image
+                      </a>
+                    </div>
+                  )}
                   <MarkdownRenderer text={m.content || (streaming ? '...' : '')} />
                   {m.role === 'assistant' && m.content && (
                     <div className="flex items-center gap-3 text-xs opacity-75">
