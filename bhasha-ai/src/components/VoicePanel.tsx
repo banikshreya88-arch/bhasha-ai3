@@ -124,6 +124,7 @@ export function VoicePanel({ open, onClose }: Props) {
       const ws = new WebSocket(`${tokenData.wsEndpoint}?access_token=${encodeURIComponent(tokenData.token)}`);
 
       ws.onopen = () => {
+        ws.send(JSON.stringify({ setup: {} }));
         setStatus('Listening...');
         source.connect(processor);
         processor.connect(audioCtx.destination);
@@ -176,6 +177,13 @@ export function VoicePanel({ open, onClose }: Props) {
       ws.onerror = () => {
         setStatus('Unavailable');
         setError('Live audio connection dropped.');
+      };
+
+      ws.onclose = (ev) => {
+        if (ev.code !== 1000) {
+          setStatus('Unavailable');
+          setError(`Live session closed (${ev.code}${ev.reason ? `: ${ev.reason}` : ''})`);
+        }
       };
 
       cleanupRef.current = () => {
