@@ -8,14 +8,27 @@ interface Props {
   onSendTranscript?: (text: string) => void;
 }
 
-function floatToPcm16Base64(input: Float32Array, inputRate: number, targetRate = 16000): string {
-  const ratio = inputRate / targetRate;
-  const outLen = Math.max(1, Math.floor(input.length / ratio));
-  const pcm = new Int16Array(outLen);
+function downsampleTo16k(input: Float32Array, inputRate: number): number[] {
+  const ratio = inputRate / 16000;
+  const outLen = Math.floor(input.length / ratio);
+  const out: number[] = new Array(outLen);
   for (let i = 0; i < outLen; i++) {
-    const s = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)] || 0));
-    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    const start = Math.floor(i * ratio);
+    const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+    let acc = 0;
+    let count = 0;
+    for (let j = start; j < end; j++) {
+      acc += input[j];
+      count++;
+    }
+    const s = Math.max(-1, Math.min(1, count ? acc / count : 0));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
   }
+  return out;
+}
+
+function int16ToBase64(samples: number[]): string {
+  const pcm = Int16Array.from(samples);
   const bytes = new Uint8Array(pcm.buffer);
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -84,8 +97,9 @@ export function VoicePanel({ open, onClose }: Props) {
       const audioCtx = new AudioContext();
       await audioCtx.resume();
       const source = audioCtx.createMediaStreamSource(stream);
-      const processor = audioCtx.createScriptProcessor(512, 1, 1);
+      const processor = audioCtx.createScriptProcessor(2048, 1, 1);
 
+      let pending: number[] = [];
       let nextPlayTime = audioCtx.currentTime;
       const activeNodes = new Set<AudioBufferSourceNode>();
 
@@ -110,7 +124,8 @@ export function VoicePanel({ open, onClose }: Props) {
         const node = audioCtx.createBufferSource();
         node.buffer = buf;
         node.connect(audioCtx.destination);
-        const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
+        const startAt =
+          activeNodes.size === 0 ? audioCtx.currentTime + 0.06 : Math.max(audioCtx.currentTime, nextPlayTime);
         node.start(startAt);
         nextPlayTime = startAt + buf.duration;
         activeNodes.add(node);
@@ -131,6 +146,7 @@ export function VoicePanel({ open, onClose }: Props) {
       };
 
       processor.onaudioprocess = (ev) => {
+        ev.outputBuffer.getChannelData(0).fill(0);
         if (ws.readyState !== WebSocket.OPEN) return;
         const ch = ev.inputBuffer.getChannelData(0);
         let sum = 0;
@@ -144,15 +160,19 @@ export function VoicePanel({ open, onClose }: Props) {
           })
         );
 
-        if (rms > 0.045 && activeNodes.size > 0) clearAudio();
+        if (rms > 0.05 && activeNodes.size > 0) clearAudio();
 
-        ws.send(
-          JSON.stringify({
-            realtimeInput: {
-              audio: { mimeType: 'audio/pcm;rate=16000', data: floatToPcm16Base64(ch, audioCtx.sampleRate, 16000) },
-            },
-          })
-        );
+        pending.push(...downsampleTo16k(ch, audioCtx.sampleRate));
+        while (pending.length >= 1600) {
+          const frame = pending.splice(0, 1600);
+          ws.send(
+            JSON.stringify({
+              realtimeInput: {
+                audio: { mimeType: 'audio/pcm;rate=16000', data: int16ToBase64(frame) },
+              },
+            })
+          );
+        }
       };
 
       ws.onmessage = async (ev) => {
@@ -188,6 +208,7 @@ export function VoicePanel({ open, onClose }: Props) {
       };
 
       cleanupRef.current = () => {
+        pending = [];
         clearAudio();
         processor.disconnect();
         source.disconnect();
