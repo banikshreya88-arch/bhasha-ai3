@@ -1,144 +1,293 @@
-import { useRef, useState } from 'react';
-import { Mic, MicOff, VolumeX, X } from 'lucide-react';
-import { connectBhashaLive, type LiveSessionHandle } from '../lib/bhashaLive';
-import { isBrowserSpeechSupported, startFallbackListening, stopSpeaking } from '../lib/voiceFallback';
+import { useEffect, useRef, useState } from 'react';
+import { Image as ImageIcon, Keyboard, Mic, Settings, X } from 'lucide-react';
+import { apiUrl } from '../lib/cloudClient';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onSendTranscript: (text: string) => void;
+  onSendTranscript?: (text: string) => void;
 }
 
-export function VoicePanel({ open, onClose, onSendTranscript }: Props) {
-  const [mode, setMode] = useState<'live' | 'standard'>('live');
-  const [status, setStatus] = useState('idle');
+function floatToPcm16Base64(input: Float32Array, inputRate: number, targetRate = 16000): string {
+  const ratio = inputRate / targetRate;
+  const outLen = Math.max(1, Math.floor(input.length / ratio));
+  const pcm = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)] || 0));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  const bytes = new Uint8Array(pcm.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function pcm16Base64ToFloat(b64: string): Float32Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const view = new DataView(bytes.buffer);
+  const out = new Float32Array(bytes.byteLength / 2);
+  for (let i = 0; i < out.length; i++) out[i] = view.getInt16(i * 2, true) / 0x8000;
+  return out;
+}
+
+export function VoicePanel({ open, onClose }: Props) {
+  const [status, setStatus] = useState<'Connecting...' | 'Listening...' | 'Speaking...' | 'Unavailable'>('Connecting...');
   const [error, setError] = useState('');
-  const [transcript, setTranscript] = useState<Array<{ who: string; text: string }>>([]);
-  const stopRef = useRef<(() => void) | null>(null);
-  const liveRef = useRef<LiveSessionHandle | null>(null);
+  const [bars, setBars] = useState<number[]>(() => Array(18).fill(0.18));
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const interruptRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+
+    async function startCall() {
+      setError('');
+      setStatus('Connecting...');
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setStatus('Unavailable');
+        setError('Live microphone requires HTTPS and a modern browser.');
+        return;
+      }
+
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+      } catch {
+        setStatus('Unavailable');
+        setError('Microphone permission denied.');
+        return;
+      }
+
+      const tokenRes = await fetch(apiUrl('/api/live-token'), { method: 'POST' });
+      const tokenData = (await tokenRes.json().catch(() => ({}))) as {
+        available?: boolean;
+        token?: string;
+        wsEndpoint?: string;
+        reason?: string;
+      };
+
+      if (cancelled || !tokenRes.ok || !tokenData.available || !tokenData.token || !tokenData.wsEndpoint) {
+        stream.getTracks().forEach((t) => t.stop());
+        if (!cancelled) {
+          setStatus('Unavailable');
+          setError(tokenData.reason || 'Real-time voice is unavailable on this server key.');
+        }
+        return;
+      }
+
+      const audioCtx = new AudioContext();
+      await audioCtx.resume();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const processor = audioCtx.createScriptProcessor(2048, 1, 1);
+
+      let nextPlayTime = audioCtx.currentTime;
+      const activeNodes = new Set<AudioBufferSourceNode>();
+
+      const clearAudio = () => {
+        activeNodes.forEach((n) => {
+          try {
+            n.stop();
+          } catch {
+            // stopped
+          }
+        });
+        activeNodes.clear();
+        nextPlayTime = audioCtx.currentTime;
+        setStatus('Listening...');
+      };
+      interruptRef.current = clearAudio;
+
+      const playChunk = (b64: string) => {
+        const samples = pcm16Base64ToFloat(b64);
+        const buf = audioCtx.createBuffer(1, samples.length, 24000);
+        buf.getChannelData(0).set(samples);
+        const node = audioCtx.createBufferSource();
+        node.buffer = buf;
+        node.connect(audioCtx.destination);
+        const startAt = Math.max(audioCtx.currentTime, nextPlayTime);
+        node.start(startAt);
+        nextPlayTime = startAt + buf.duration;
+        activeNodes.add(node);
+        setStatus('Speaking...');
+        node.onended = () => {
+          activeNodes.delete(node);
+          if (activeNodes.size === 0) setStatus('Listening...');
+        };
+      };
+
+      const ws = new WebSocket(`${tokenData.wsEndpoint}?access_token=${encodeURIComponent(tokenData.token)}`);
+
+      ws.onopen = () => {
+        setStatus('Listening...');
+        source.connect(processor);
+        processor.connect(audioCtx.destination);
+      };
+
+      processor.onaudioprocess = (ev) => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < ch.length; i++) sum += ch[i] * ch[i];
+        const rms = Math.sqrt(sum / ch.length);
+
+        setBars((prev) =>
+          prev.map((_, idx) => {
+            const center = 1 - Math.abs(idx - 8.5) / 9;
+            return Math.min(1, Math.max(0.14, rms * 5.2 * center + 0.14));
+          })
+        );
+
+        if (rms > 0.045 && activeNodes.size > 0) clearAudio();
+
+        ws.send(
+          JSON.stringify({
+            realtimeInput: {
+              audio: { mimeType: 'audio/pcm;rate=16000', data: floatToPcm16Base64(ch, audioCtx.sampleRate, 16000) },
+            },
+          })
+        );
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data)) as {
+            serverContent?: {
+              interrupted?: boolean;
+              modelTurn?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
+            };
+          };
+          if (msg.serverContent?.interrupted) clearAudio();
+          for (const part of msg.serverContent?.modelTurn?.parts ?? []) {
+            if (part.inlineData?.data && part.inlineData.mimeType?.startsWith('audio/')) {
+              playChunk(part.inlineData.data);
+            }
+          }
+        } catch {
+          // ignore non-JSON frame
+        }
+      };
+
+      ws.onerror = () => {
+        setStatus('Unavailable');
+        setError('Live audio connection dropped.');
+      };
+
+      cleanupRef.current = () => {
+        clearAudio();
+        processor.disconnect();
+        source.disconnect();
+        stream.getTracks().forEach((t) => t.stop());
+        audioCtx.close().catch(() => {});
+        ws.close();
+      };
+    }
+
+    startCall();
+    return () => {
+      cancelled = true;
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    };
+  }, [open]);
 
   if (!open) return null;
 
-  async function startSession() {
-    setError('');
-    if (mode === 'live') {
-      const handle = await connectBhashaLive({
-        onStatus: setStatus,
-        onTranscript: (speaker, text) => setTranscript((t) => [...t, { who: speaker, text }]),
-        onError: (msg) => {
-          setError(msg);
-          setStatus('idle');
-        },
-      });
-      liveRef.current = handle;
-      return;
-    }
-
-    if (!isBrowserSpeechSupported()) {
-      setError('Speech recognition is unavailable in this browser.');
-      return;
-    }
-    setStatus('listening');
-    stopRef.current = startFallbackListening(
-      navigator.language || 'en-US',
-      (text, isFinal) => {
-        if (isFinal) {
-          setTranscript((t) => [...t, { who: 'You', text }]);
-          onSendTranscript(text);
-        }
-      },
-      (msg) => {
-        setError(msg);
-        setStatus('idle');
-      },
-      () => setStatus('idle')
-    );
-  }
-
-  function stopAll() {
-    stopRef.current?.();
-    liveRef.current?.stop();
-    liveRef.current = null;
-    stopSpeaking();
-    setStatus('idle');
+  function endCall() {
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+    onClose();
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4">
-      <div className="glass-card rounded-3xl max-w-md w-full p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Voice AI</h2>
-          <button
-            onClick={() => {
-              stopAll();
-              onClose();
-            }}
-            aria-label="Close Voice AI"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-between p-5 text-white"
+      style={{
+        background:
+          'radial-gradient(circle at 50% 48%, rgba(56,189,248,0.22), rgba(147,51,234,0.16) 36%, #050816 74%)',
+      }}
+    >
+      <div className="glass-card rounded-2xl px-4 py-3 flex items-center justify-between">
+        <div>
+          <p className="text-base font-extrabold leading-none">
+            BHASHA <span className="text-sky-400">AI</span>
+          </p>
+          <p className="text-[11px] opacity-75">Your Smart AI Assistant</p>
         </div>
-
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <button
-            onClick={() => {
-              stopAll();
-              setMode('live');
-            }}
-            className={`py-2 rounded-xl font-semibold cursor-pointer ${
-              mode === 'live' ? 'bg-indigo-500 text-white' : 'glass-card'
+        <span className="glass-card rounded-full px-3 py-1 text-xs font-semibold flex items-center gap-2">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              status === 'Unavailable' ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'
             }`}
-          >
-            Real-Time Voice
-          </button>
-          <button
-            onClick={() => {
-              stopAll();
-              setMode('standard');
-            }}
-            className={`py-2 rounded-xl font-semibold cursor-pointer ${
-              mode === 'standard' ? 'bg-fuchsia-600 text-white' : 'glass-card'
-            }`}
-          >
-            Standard Fallback
-          </button>
-        </div>
+          />
+          {status}
+        </span>
+      </div>
 
-        <p className="text-xs opacity-80">
-          {mode === 'live'
-            ? 'Two-way live audio with interruption: start speaking anytime to cut in.'
-            : 'Turn-based speech fallback when real-time audio is unavailable.'}
-        </p>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={status === 'idle' ? startSession : stopAll}
-            className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-indigo-600 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {status === 'idle' ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
-            {status === 'idle' ? 'Start Session' : `Stop (${status})`}
-          </button>
-          <button
-            onClick={() => {
-              liveRef.current?.interrupt();
-              stopSpeaking();
-            }}
-            className="p-2.5 glass-card rounded-full"
-            aria-label="Interrupt audio"
-          >
-            <VolumeX className="w-4 h-4" />
-          </button>
-        </div>
-
-        {error && <p className="text-xs text-amber-300 bg-amber-500/10 p-2.5 rounded-xl">{error}</p>}
-
-        <div className="max-h-44 overflow-y-auto space-y-1.5 text-xs">
-          {transcript.map((item, i) => (
-            <div key={i} className="glass-card rounded-xl p-2">
-              <strong>{item.who}:</strong> {item.text}
-            </div>
+      <div className="flex flex-col items-center gap-6">
+        <div className="w-full max-w-md flex items-center justify-center gap-1.5 h-24">
+          {bars.map((h, i) => (
+            <span
+              key={i}
+              className="w-1.5 rounded-full transition-all duration-75"
+              style={{
+                height: `${Math.round(h * 100)}%`,
+                background: i < 9 ? '#38bdf8' : '#d946ef',
+              }}
+            />
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={() => interruptRef.current?.()}
+          aria-label="Interrupt or speak"
+          className="w-32 h-32 rounded-full grid place-items-center cursor-pointer"
+          style={{
+            background: 'linear-gradient(135deg, #22d3ee, #6366f1 55%, #d946ef)',
+            boxShadow: '0 0 48px rgba(56,189,248,0.55), 0 0 72px rgba(217,70,239,0.35)',
+          }}
+        >
+          <span className="w-24 h-24 rounded-full bg-[#091230] grid place-items-center">
+            <Mic className="w-10 h-10 text-white" />
+          </span>
+        </button>
+
+        <div className="text-center space-y-1">
+          <p className="text-lg font-bold">{error ? 'Live voice unavailable' : 'Speak now...'}</p>
+          <p className="text-xs opacity-75">
+            {error || 'Speak anytime to interrupt • Tap orb to cut audio'}
+          </p>
+        </div>
+      </div>
+
+      <div className="glass-card rounded-full px-5 py-3 flex items-center justify-around max-w-md w-full mx-auto">
+        <button type="button" onClick={endCall} className="p-2.5 opacity-80 cursor-pointer" aria-label="Back to chat">
+          <Keyboard className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={endCall}
+          aria-label="End call"
+          className="w-14 h-14 rounded-full grid place-items-center cursor-pointer"
+          style={{
+            background: 'linear-gradient(135deg, #38bdf8, #9333ea)',
+            boxShadow: '0 0 24px rgba(147,51,234,0.6)',
+          }}
+        >
+          <X className="w-6 h-6 text-white" />
+        </button>
+        <button type="button" onClick={endCall} className="p-2.5 opacity-55 cursor-pointer" aria-label="Close">
+          <ImageIcon className="w-5 h-5" />
+        </button>
+        <button type="button" onClick={endCall} className="p-2.5 opacity-55 cursor-pointer" aria-label="Exit">
+          <Settings className="w-5 h-5" />
+        </button>
       </div>
     </div>
   );
