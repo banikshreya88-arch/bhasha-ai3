@@ -33,7 +33,7 @@ import {
   saveMemories,
   saveSettings,
 } from './lib/storage';
-import { apiUrl, supabase } from './lib/supabase';
+import { apiUrl, cloudClient } from './lib/cloudClient';
 import { exportChatMarkdown } from './lib/exportChat';
 import { speakText } from './lib/voiceFallback';
 import { Sidebar } from './components/Sidebar';
@@ -87,8 +87,8 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setHealth(d as HealthStatus))
       .catch(() => {});
-    supabase?.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
-    const sub = supabase?.auth.onAuthStateChange((_ev, session) => {
+    cloudClient?.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
+    const sub = cloudClient?.auth.onAuthStateChange((_ev, session) => {
       setUserEmail(session?.user?.email ?? null);
     });
     return () => {
@@ -106,7 +106,7 @@ export default function App() {
     const userMsg = {
       id: crypto.randomUUID(),
       role: 'user' as const,
-      content: text || 'সংযুক্ত ফাইল বিশ্লেষণ করো।',
+      content: text || 'Analyze the attached file.',
       createdAt: new Date().toISOString(),
       attachments: [...attachments],
     };
@@ -119,7 +119,7 @@ export default function App() {
         return [
           {
             id: chatId,
-            title: text.slice(0, 38) || 'নতুন চ্যাট',
+            title: text.slice(0, 38) || 'New Chat',
             mode,
             favorite: false,
             updatedAt: new Date().toISOString(),
@@ -215,14 +215,14 @@ export default function App() {
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        const msg = (err as Error).message || 'উত্তর আনা যায়নি।';
+        const msg = (err as Error).message || 'Could not get a response.';
         setChats((prev) =>
           prev.map((c) =>
             c.id === chatId
               ? {
                   ...c,
                   messages: c.messages.map((m) =>
-                    m.id === assistantId ? { ...m, content: `ত্রুটি: ${msg}` } : m
+                    m.id === assistantId ? { ...m, content: `Error: ${msg}` } : m
                   ),
                 }
               : c
@@ -321,18 +321,18 @@ export default function App() {
         {!online && (
           <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-xs flex items-center gap-2">
             <WifiOff className="w-4 h-4 shrink-0" />
-            অফলাইন মোড: cloud AI chat, image generation এবং Live voice এখন কাজ করবে না।
+            Offline mode: cloud chat, image generation, and real-time voice are paused.
           </div>
         )}
 
         <main className="flex-1 overflow-y-auto px-4 pb-4">
           {tab === 'discover' && (
             <div className="max-w-xl mx-auto space-y-2.5 py-2">
-              <h2 className="text-base font-bold">দ্রুত শুরু করুন</h2>
+              <h2 className="text-base font-bold">Quick Starters</h2>
               {[
-                'বাংলায় একটি পরিষ্কার সাপ্তাহিক পড়াশোনার রুটিন বানাও',
-                'React streaming fetch abort করার clean উদাহরণ দাও',
-                'এই ইংরেজি ইমেইলটি ভদ্র বাংলায় অনুবাদ করো: Let us sync tomorrow.',
+                'Build a focused 7-day exam study plan',
+                'Write a clean streaming fetch hook with abort support',
+                'Rewrite this message so it sounds warm and clear: Let us sync tomorrow.',
               ].map((prompt) => (
                 <button
                   key={prompt}
@@ -349,35 +349,33 @@ export default function App() {
             <div className="max-w-xl mx-auto grid grid-cols-3 gap-2.5 py-2 text-center">
               <div className="glass-card rounded-2xl p-4">
                 <p className="text-2xl font-extrabold">{chats.length}</p>
-                <p className="text-xs opacity-75">চ্যাট</p>
+                <p className="text-xs opacity-75">Chats</p>
               </div>
               <div className="glass-card rounded-2xl p-4">
                 <p className="text-2xl font-extrabold">{totalMessages}</p>
-                <p className="text-xs opacity-75">বার্তা</p>
+                <p className="text-xs opacity-75">Messages</p>
               </div>
               <div className="glass-card rounded-2xl p-4">
                 <p className="text-2xl font-extrabold">{images.length}</p>
-                <p className="text-xs opacity-75">ছবি</p>
+                <p className="text-xs opacity-75">Images</p>
               </div>
             </div>
           )}
 
           {tab === 'status' && (
             <div className="max-w-xl mx-auto glass-card rounded-2xl p-4 space-y-2 text-xs">
-              <h2 className="text-base font-bold">API ও Model Status</h2>
-              <p>Gemini server key: {health?.configured.gemini ? 'Configured' : 'Check Vercel env'}</p>
-              <p>Supabase server key: {health?.configured.supabaseServer ? 'Configured' : 'Check Vercel env'}</p>
-              <p>Live web search key: {health?.configured.tavilySearch ? 'Configured' : 'Not set (optional)'}</p>
-              <p>Text / Vision model: {health?.models.text || 'gemini-3.5-flash-lite'}</p>
-              <p>Image model: {health?.models.image || 'gemini-3.1-flash-lite-image'}</p>
-              <p>Live voice model: {health?.models.live || 'gemini-2.5-flash-live'}</p>
+              <h2 className="text-base font-bold">BHASHA AI System Status</h2>
+              <p>Chat engine: {health?.configured.chatEngine ? 'Ready' : 'Needs server key'}</p>
+              <p>Image renderer: {health?.configured.imageRenderer ? 'Ready' : 'Needs renderer keys'}</p>
+              <p>Cloud sync: {health?.configured.cloudSync ? 'Ready' : 'Needs sync keys'}</p>
+              <p>Live web search: {health?.configured.webSearch ? 'Ready' : 'Not configured'}</p>
+              <p>Active modules: BHASHA Core, BHASHA Vision, BHASHA Studio, BHASHA Live</p>
             </div>
           )}
 
           {tab === 'home' && !activeChat && (
             <HomeHero
-              displayName={settings.displayName || 'বন্ধু'}
-              language={settings.language}
+              displayName={settings.displayName || 'Friend'}
               composer={composerEl}
               onAction={(act) => {
                 if (act === 'image') return setImageOpen(true);
@@ -428,7 +426,7 @@ export default function App() {
                         <RotateCcw className="w-3.5 h-3.5" /> Regenerate
                       </button>
                       <button
-                        onClick={() => speakText(m.content, settings.language === 'bn' ? 'bn-BD' : 'en-US')}
+                        onClick={() => speakText(m.content)}
                         className="inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Volume2 className="w-3.5 h-3.5" /> Listen
@@ -473,7 +471,6 @@ export default function App() {
       <VoicePanel
         open={voiceOpen}
         onClose={() => setVoiceOpen(false)}
-        language={settings.language}
         onSendTranscript={(text) => sendMessage(text)}
       />
       <SettingsModal

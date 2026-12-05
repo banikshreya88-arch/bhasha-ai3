@@ -1,16 +1,16 @@
-import { checkRateLimit, clientIp, jsonResponse } from './_lib/validate';
+import { BHASHA_IDENTITY, checkRateLimit, clientIp, jsonResponse } from './_lib/validate';
 
 export const config = { runtime: 'edge' };
 
 export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405);
+  if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed.' }, 405);
   if (!checkRateLimit(clientIp(req), 12, 60_000)) {
     return jsonResponse({ error: 'Too many voice session requests.' }, 429);
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return jsonResponse({ available: false, reason: 'GEMINI_API_KEY is not configured.' }, 500);
+    return jsonResponse({ available: false, reason: 'Voice service is not configured on the server.' }, 500);
   }
 
   const model = process.env.GEMINI_LIVE_MODEL || 'gemini-2.5-flash-live';
@@ -29,21 +29,26 @@ export default async function handler(req: Request): Promise<Response> {
           newSessionExpireTime,
           bidiGenerateContentSetup: {
             model: `models/${model}`,
+            systemInstruction: {
+              parts: [
+                {
+                  text: `${BHASHA_IDENTITY} Keep spoken replies crisp and conversational.`,
+                },
+              ],
+            },
             generationConfig: { responseModalities: ['AUDIO'] },
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
           },
         }),
       }
     );
 
     if (!res.ok) {
-      const detail = await res.text().catch(() => '');
       return jsonResponse(
         {
           available: false,
-          model,
-          reason:
-            'Gemini Live ephemeral token was rejected for this key/tier. Switch to Browser Fallback Mode.',
-          detail: detail.slice(0, 300),
+          reason: 'Real-time audio channel was rejected for this server key. Try Standard Voice Mode.',
         },
         502
       );
@@ -52,7 +57,6 @@ export default async function handler(req: Request): Promise<Response> {
     const tokenPayload = (await res.json()) as { name?: string; token?: string };
     return jsonResponse({
       available: true,
-      model,
       token: tokenPayload.name || tokenPayload.token,
       wsEndpoint:
         'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained',
@@ -61,8 +65,7 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse(
       {
         available: false,
-        model,
-        reason: 'Could not reach Gemini Live provisioning endpoint.',
+        reason: 'Could not open real-time voice session.',
       },
       502
     );

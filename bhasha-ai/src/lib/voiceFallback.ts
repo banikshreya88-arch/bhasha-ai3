@@ -23,7 +23,7 @@ export function startFallbackListening(
   const w = window as unknown as { SpeechRecognition?: SpeechRecCtor; webkitSpeechRecognition?: SpeechRecCtor };
   const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
   if (!Ctor) {
-    onError('এই browser-এ Speech Recognition নেই।');
+    onError('Speech recognition is unavailable in this browser.');
     return () => {};
   }
   const rec = new Ctor();
@@ -36,19 +36,22 @@ export function startFallbackListening(
       onTranscript(last[0].transcript, last.isFinal);
     }
   };
-  rec.onerror = (ev) => onError(`Voice error: ${ev.error}`);
+  rec.onerror = (ev) => onError(`Microphone error: ${ev.error}`);
   rec.onend = onEnd;
   rec.start();
   return () => rec.stop();
 }
 
-export function speakText(text: string, lang: string, voiceName?: string) {
+export function speakText(text: string, voiceName?: string) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = lang;
+  const hasBengali = /[\u0980-\u09FF]/.test(text);
+  utter.lang = hasBengali ? 'bn-BD' : 'en-US';
   const voices = window.speechSynthesis.getVoices();
-  const match = voices.find((v) => v.name === voiceName) || voices.find((v) => v.lang.startsWith(lang.slice(0, 2)));
+  const match =
+    voices.find((v) => v.name === voiceName) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(hasBengali ? 'bn' : 'en'));
   if (match) utter.voice = match;
   window.speechSynthesis.speak(utter);
 }

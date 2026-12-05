@@ -45,7 +45,7 @@ export function Sidebar({
           onClick={onNewChat}
           className="flex-1 flex items-center justify-center gap-2 rounded-full py-2.5 px-4 text-sm font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-600 cursor-pointer"
         >
-          <Plus className="w-4 h-4" /> নতুন চ্যাট
+          <Plus className="w-4 h-4" /> New Chat
         </button>
         <button onClick={onClose} className="md:hidden p-2 rounded-lg" aria-label="Close sidebar">
           <X className="w-4 h-4" />
@@ -58,12 +58,12 @@ export function Sidebar({
           onlyFavorites ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'opacity-80'
         }`}
       >
-        <Star className="w-3.5 h-3.5" /> {onlyFavorites ? 'শুধু Favorites দেখানো হচ্ছে' : 'Favorites ফিল্টার'}
+        <Star className="w-3.5 h-3.5" /> {onlyFavorites ? 'Showing Favorites' : 'Filter Favorites'}
       </button>
 
       <div className="flex-1 overflow-y-auto space-y-1.5">
         {list.length === 0 ? (
-          <p className="text-xs opacity-65 px-2 py-4">কোনো সেভ করা চ্যাট নেই।</p>
+          <p className="text-xs opacity-65 px-2 py-4">No saved chats yet.</p>
         ) : (
           list.map((chat) => (
             <div

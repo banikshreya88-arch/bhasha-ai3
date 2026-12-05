@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bhasha-ai-shell-v1';
+const CACHE_NAME = 'bhasha-ai-shell-v2';
 const STATIC_ASSETS = ['/', '/manifest.json', '/offline.html', '/icon.svg', '/bhasha-mascot.svg'];
 
 self.addEventListener('install', (event) => {

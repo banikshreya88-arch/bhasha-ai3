@@ -44,16 +44,16 @@ export interface MemoryItem {
 export interface GeneratedImageItem {
   id: string;
   prompt: string;
+  refinedPrompt?: string;
   aspectRatio: string;
   dataUrl: string;
-  provider: string;
+  engine: string;
   createdAt: string;
 }
 
 export interface UserSettings {
   displayName: string;
   theme: 'dark' | 'light';
-  language: 'bn' | 'en';
   memoryEnabled: boolean;
   useWebSearch: boolean;
   preferredVoice: string;
@@ -62,15 +62,15 @@ export interface UserSettings {
 export interface HealthStatus {
   ok: boolean;
   configured: {
-    gemini: boolean;
-    supabaseServer: boolean;
-    tavilySearch: boolean;
-    imageFallback: boolean;
+    chatEngine: boolean;
+    cloudSync: boolean;
+    webSearch: boolean;
+    imageRenderer: boolean;
   };
-  models: {
-    text: string;
+  engines: {
+    chat: string;
     vision: string;
     image: string;
-    live: string;
+    voice: string;
   };
 }

@@ -1,17 +1,16 @@
 import { useRef, useState } from 'react';
 import { Mic, MicOff, VolumeX, X } from 'lucide-react';
-import { connectGeminiLive, type LiveSessionHandle } from '../lib/geminiLive';
+import { connectBhashaLive, type LiveSessionHandle } from '../lib/bhashaLive';
 import { isBrowserSpeechSupported, startFallbackListening, stopSpeaking } from '../lib/voiceFallback';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  language: 'bn' | 'en';
   onSendTranscript: (text: string) => void;
 }
 
-export function VoicePanel({ open, onClose, language, onSendTranscript }: Props) {
-  const [engine, setEngine] = useState<'live' | 'fallback'>('fallback');
+export function VoicePanel({ open, onClose, onSendTranscript }: Props) {
+  const [mode, setMode] = useState<'live' | 'standard'>('live');
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
   const [transcript, setTranscript] = useState<Array<{ who: string; text: string }>>([]);
@@ -22,13 +21,12 @@ export function VoicePanel({ open, onClose, language, onSendTranscript }: Props)
 
   async function startSession() {
     setError('');
-    if (engine === 'live') {
-      const handle = await connectGeminiLive({
+    if (mode === 'live') {
+      const handle = await connectBhashaLive({
         onStatus: setStatus,
         onTranscript: (speaker, text) => setTranscript((t) => [...t, { who: speaker, text }]),
         onError: (msg) => {
           setError(msg);
-          setEngine('fallback');
           setStatus('idle');
         },
       });
@@ -37,15 +35,15 @@ export function VoicePanel({ open, onClose, language, onSendTranscript }: Props)
     }
 
     if (!isBrowserSpeechSupported()) {
-      setError('এই browser-এ Speech Recognition support নেই।');
+      setError('Speech recognition is unavailable in this browser.');
       return;
     }
     setStatus('listening');
     stopRef.current = startFallbackListening(
-      language === 'bn' ? 'bn-BD' : 'en-US',
+      navigator.language || 'en-US',
       (text, isFinal) => {
         if (isFinal) {
-          setTranscript((t) => [...t, { who: 'you', text }]);
+          setTranscript((t) => [...t, { who: 'You', text }]);
           onSendTranscript(text);
         }
       },
@@ -60,6 +58,7 @@ export function VoicePanel({ open, onClose, language, onSendTranscript }: Props)
   function stopAll() {
     stopRef.current?.();
     liveRef.current?.stop();
+    liveRef.current = null;
     stopSpeaking();
     setStatus('idle');
   }
@@ -82,27 +81,33 @@ export function VoicePanel({ open, onClose, language, onSendTranscript }: Props)
 
         <div className="grid grid-cols-2 gap-2 text-xs">
           <button
-            onClick={() => setEngine('live')}
+            onClick={() => {
+              stopAll();
+              setMode('live');
+            }}
             className={`py-2 rounded-xl font-semibold cursor-pointer ${
-              engine === 'live' ? 'bg-indigo-500 text-white' : 'glass-card'
+              mode === 'live' ? 'bg-indigo-500 text-white' : 'glass-card'
             }`}
           >
-            Gemini Live (Beta)
+            Real-Time Voice
           </button>
           <button
-            onClick={() => setEngine('fallback')}
+            onClick={() => {
+              stopAll();
+              setMode('standard');
+            }}
             className={`py-2 rounded-xl font-semibold cursor-pointer ${
-              engine === 'fallback' ? 'bg-fuchsia-600 text-white' : 'glass-card'
+              mode === 'standard' ? 'bg-fuchsia-600 text-white' : 'glass-card'
             }`}
           >
-            Browser STT/TTS Fallback
+            Standard Fallback
           </button>
         </div>
 
         <p className="text-xs opacity-80">
-          {engine === 'live'
-            ? 'Ephemeral token ও WebSocket চালু থাকলে true barge-in চলবে; না থাকলে Fallback-এ নামবে।'
-            : 'এটি সাধারণ Speech-to-Text + Text-to-Speech fallback—true Gemini Live নয়।'}
+          {mode === 'live'
+            ? 'Two-way live audio with interruption: start speaking anytime to cut in.'
+            : 'Turn-based speech fallback when real-time audio is unavailable.'}
         </p>
 
         <div className="flex items-center gap-2">
@@ -111,9 +116,16 @@ export function VoicePanel({ open, onClose, language, onSendTranscript }: Props)
             className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-fuchsia-500 to-indigo-600 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
           >
             {status === 'idle' ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
-            {status === 'idle' ? 'শুরু করুন' : `বন্ধ করুন (${status})`}
+            {status === 'idle' ? 'Start Session' : `Stop (${status})`}
           </button>
-          <button onClick={stopSpeaking} className="p-2.5 glass-card rounded-full" aria-label="Mute speech">
+          <button
+            onClick={() => {
+              liveRef.current?.interrupt();
+              stopSpeaking();
+            }}
+            className="p-2.5 glass-card rounded-full"
+            aria-label="Interrupt audio"
+          >
             <VolumeX className="w-4 h-4" />
           </button>
         </div>

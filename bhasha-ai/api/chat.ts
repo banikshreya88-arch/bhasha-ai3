@@ -1,4 +1,4 @@
-import { checkRateLimit, clientIp, jsonResponse } from './_lib/validate';
+import { BHASHA_IDENTITY, checkRateLimit, clientIp, jsonResponse } from './_lib/validate';
 
 export const config = { runtime: 'edge' };
 
@@ -15,12 +15,12 @@ interface IncomingMessage {
 }
 
 const MODE_PROMPTS: Record<string, string> = {
-  chat: 'Be helpful, clear, and natural in Bengali, English, or whichever language the user writes.',
+  chat: 'Be helpful, direct, and natural.',
   code: 'Act as a senior software engineer. Give runnable, minimal code and call out edge cases.',
-  study: 'Teach step by step, check understanding, and give one short practice question.',
-  math: 'Show each algebraic or logical step cleanly and verify the final answer.',
-  translate: 'Preserve tone, idioms, and register. Provide one natural translation.',
-  summarize: 'Extract key decisions, facts, and open questions without filler.',
+  study: 'Teach step by step, check understanding, and end with one short practice question.',
+  math: 'Show each step cleanly and verify the final result.',
+  translate: 'Preserve tone, idioms, and register. Give one natural translation.',
+  summarize: 'Extract key facts, decisions, and open questions without filler.',
   document: 'Ground answers strictly in the attached image, PDF, or text; flag missing parts.',
   research: 'Separate verified facts from assumptions. Note when live web search is unavailable.',
 };
@@ -46,14 +46,14 @@ async function runOptionalWebSearch(query: string): Promise<string> {
 }
 
 export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405);
+  if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed.' }, 405);
   if (!checkRateLimit(clientIp(req), 45, 60_000)) {
-    return jsonResponse({ error: 'Rate limit exceeded. Try again shortly.' }, 429);
+    return jsonResponse({ error: 'Too many requests. Try again in a moment.' }, 429);
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return jsonResponse({ error: 'GEMINI_API_KEY is missing on the server.' }, 500);
+    return jsonResponse({ error: 'Chat service is not configured on the server.' }, 500);
   }
 
   let body: {
@@ -65,7 +65,7 @@ export default async function handler(req: Request): Promise<Response> {
   try {
     body = await req.json();
   } catch {
-    return jsonResponse({ error: 'Invalid JSON payload.' }, 400);
+    return jsonResponse({ error: 'Invalid request payload.' }, 400);
   }
 
   const messages = body.messages ?? [];
@@ -91,12 +91,12 @@ export default async function handler(req: Request): Promise<Response> {
       : '';
 
   const searchBlock = searchContext
-    ? `\nLive web search snippets (cite URLs):\n${searchContext}`
+    ? `\nLive web snippets (cite URLs):\n${searchContext}`
     : body.useWebSearch || mode === 'research'
-      ? '\nNote: No live search provider is configured on this server; do not claim live browsing.'
+      ? '\nNote: Live web search is not active; do not claim live browsing.'
       : '';
 
-  const systemText = `You are BHASHA AI, a fast multilingual assistant.\n${MODE_PROMPTS[mode]}${memoryBlock}${searchBlock}`;
+  const systemText = `${BHASHA_IDENTITY}\n${MODE_PROMPTS[mode]}${memoryBlock}${searchBlock}`;
 
   const contents = messages.slice(-24).map((m) => {
     const parts: Array<Record<string, unknown>> = [];
@@ -126,11 +126,7 @@ export default async function handler(req: Request): Promise<Response> {
   });
 
   if (!upstream.ok || !upstream.body) {
-    const detail = await upstream.text().catch(() => '');
-    return jsonResponse(
-      { error: `Gemini request failed (${upstream.status}).`, detail: detail.slice(0, 400) },
-      upstream.status || 502
-    );
+    return jsonResponse({ error: `BHASHA AI could not reply right now (${upstream.status}).` }, upstream.status || 502);
   }
 
   const encoder = new TextEncoder();
@@ -162,7 +158,7 @@ export default async function handler(req: Request): Promise<Response> {
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: chunk })}\n\n`));
               }
             } catch {
-              // ignore malformed SSE fragment
+              // skip partial SSE frame
             }
           }
         }
@@ -177,7 +173,6 @@ export default async function handler(req: Request): Promise<Response> {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
-      'X-Model-Used': model,
     },
   });
 }

@@ -64,7 +64,7 @@ export function Composer({
             </div>
           ))}
           <button onClick={onClearAttachments} className="text-xs text-rose-300 underline cursor-pointer">
-            সব ছবি/ফাইল মুছুন
+            Clear all
           </button>
         </div>
       )}
@@ -96,7 +96,7 @@ export function Composer({
               if (!streaming) onSend();
             }
           }}
-          placeholder="Ask anything... বাংলা বা English-এ লিখুন"
+          placeholder="Ask anything in any language..."
           className="flex-1 bg-transparent text-sm outline-none placeholder:opacity-65"
         />
 
@@ -104,7 +104,7 @@ export function Composer({
           type="button"
           onClick={onQuickMic}
           className="p-2 rounded-full hover:bg-white/10 cursor-pointer"
-          aria-label="Voice input"
+          aria-label="Open Voice AI"
         >
           <Mic className="w-5 h-5 text-fuchsia-300" />
         </button>

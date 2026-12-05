@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import type { AssistantMode, MemoryItem, UserSettings } from '../types';
-import { supabase } from '../lib/supabase';
+import { cloudClient } from '../lib/cloudClient';
 
 export function SettingsModal({
   open,
@@ -27,14 +27,14 @@ export function SettingsModal({
     <div className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4">
       <div className="glass-card rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 text-sm">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Settings ও AI Memory</h2>
+          <h2 className="text-lg font-bold">Settings & Memory</h2>
           <button onClick={onClose} aria-label="Close Settings">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <label className="block space-y-1">
-          <span className="text-xs opacity-75">আপনার নাম</span>
+          <span className="text-xs opacity-75">Display name</span>
           <input
             value={settings.displayName}
             onChange={(e) => onChange({ ...settings, displayName: e.target.value })}
@@ -42,23 +42,15 @@ export function SettingsModal({
           />
         </label>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => onChange({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' })}
-            className="glass-card rounded-xl py-2 font-medium cursor-pointer"
-          >
-            Theme: {settings.theme === 'dark' ? 'Cosmic Dark' : 'Light'}
-          </button>
-          <button
-            onClick={() => onChange({ ...settings, language: settings.language === 'bn' ? 'en' : 'bn' })}
-            className="glass-card rounded-xl py-2 font-medium cursor-pointer"
-          >
-            UI: {settings.language === 'bn' ? 'বাংলা' : 'English'}
-          </button>
-        </div>
+        <button
+          onClick={() => onChange({ ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' })}
+          className="w-full glass-card rounded-xl py-2 font-medium cursor-pointer"
+        >
+          Theme: {settings.theme === 'dark' ? 'Cosmic Dark' : 'Light'}
+        </button>
 
         <label className="flex items-center justify-between glass-card rounded-xl p-3 cursor-pointer">
-          <span>অনুমতিসহ AI Memory ব্যবহার করুন</span>
+          <span>Use saved memories in chat</span>
           <input
             type="checkbox"
             checked={settings.memoryEnabled}
@@ -67,7 +59,7 @@ export function SettingsModal({
         </label>
 
         <label className="flex items-center justify-between glass-card rounded-xl p-3 cursor-pointer">
-          <span>Web Search context (server-এ TAVILY_API_KEY লাগবে)</span>
+          <span>Enable live web search (requires search key)</span>
           <input
             type="checkbox"
             checked={settings.useWebSearch}
@@ -81,7 +73,7 @@ export function SettingsModal({
             <input
               value={memInput}
               onChange={(e) => setMemInput(e.target.value)}
-              placeholder="যেমন: উত্তর সংক্ষেপে বাংলায় দাও"
+              placeholder="Example: Keep code explanations brief"
               className="flex-1 glass-card rounded-xl px-3 py-2 text-xs outline-none"
             />
             <button
@@ -124,21 +116,21 @@ export function AuthModal({
   if (!open) return null;
 
   async function signIn(isSignUp: boolean) {
-    if (!supabase) {
-      setMsg('VITE_SUPABASE_URL ও VITE_SUPABASE_ANON_KEY সেট করলে Auth চালু হবে।');
+    if (!cloudClient) {
+      setMsg('Cloud account sync is not configured yet.');
       return;
     }
     const { error } = isSignUp
-      ? await supabase.auth.signUp({ email, password })
-      : await supabase.auth.signInWithPassword({ email, password });
-    setMsg(error ? error.message : isSignUp ? 'Verification email পাঠানো হয়েছে।' : 'Signed in.');
+      ? await cloudClient.auth.signUp({ email, password })
+      : await cloudClient.auth.signInWithPassword({ email, password });
+    setMsg(error ? error.message : isSignUp ? 'Verification email sent.' : 'Signed in.');
   }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4">
       <div className="glass-card rounded-3xl max-w-sm w-full p-5 space-y-3 text-sm">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Account ও Profile</h2>
+          <h2 className="text-lg font-bold">Account & Profile</h2>
           <button onClick={onClose} aria-label="Close Account">
             <X className="w-5 h-5" />
           </button>
@@ -148,7 +140,7 @@ export function AuthModal({
           <div className="space-y-3">
             <p className="text-xs">Signed in: {userEmail}</p>
             <button
-              onClick={() => supabase?.auth.signOut()}
+              onClick={() => cloudClient?.auth.signOut()}
               className="w-full py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold cursor-pointer"
             >
               Sign out
@@ -203,17 +195,17 @@ export function MoreModesModal({
 }) {
   if (!open) return null;
   const items: Array<{ mode: AssistantMode; label: string; desc: string }> = [
-    { mode: 'document', label: 'PDF & Doc Analysis', desc: 'ছবি, PDF বা টেক্সট বিশ্লেষণ' },
-    { mode: 'math', label: 'Math Assistant', desc: 'ধাপে ধাপে সমাধান' },
-    { mode: 'translate', label: 'Translation', desc: 'বাংলা, English ও অন্যান্য ভাষা' },
-    { mode: 'summarize', label: 'Summarization', desc: 'মূল পয়েন্ট বের করা' },
-    { mode: 'research', label: 'Research Mode', desc: 'Search key থাকলে live snippets' },
+    { mode: 'document', label: 'PDF & Doc Analysis', desc: 'Inspect images, PDFs, and notes' },
+    { mode: 'math', label: 'Math Assistant', desc: 'Step-by-step problem solving' },
+    { mode: 'translate', label: 'Translation', desc: 'Natural phrasing across languages' },
+    { mode: 'summarize', label: 'Summarization', desc: 'Key points without filler' },
+    { mode: 'research', label: 'Research Mode', desc: 'Structured breakdown and optional web search' },
   ];
   return (
     <div className="fixed inset-0 z-50 bg-black/70 grid place-items-center p-4">
       <div className="glass-card rounded-3xl max-w-md w-full p-5 space-y-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">আরও Modes</h2>
+          <h2 className="text-lg font-bold">More Modes</h2>
           <button onClick={onClose} aria-label="Close Modes">
             <X className="w-5 h-5" />
           </button>

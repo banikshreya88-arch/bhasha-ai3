@@ -18,11 +18,3 @@ export function exportChatMarkdown(chat: ChatSession) {
   ].join('\n');
   download(`${chat.title.slice(0, 40).replace(/[^a-z0-9-_]+/gi, '-') || 'chat'}.md`, md, 'text/markdown');
 }
-
-export function exportChatJson(chat: ChatSession) {
-  download(
-    `${chat.title.slice(0, 40).replace(/[^a-z0-9-_]+/gi, '-') || 'chat'}.json`,
-    JSON.stringify(chat, null, 2),
-    'application/json'
-  );
-}

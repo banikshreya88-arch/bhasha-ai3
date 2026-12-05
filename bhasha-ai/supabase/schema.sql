@@ -1,10 +1,9 @@
--- BHASHA AI Supabase Schema + Strict Row Level Security
+-- BHASHA AI Cloud Schema + Row Level Security
 create extension if not exists pgcrypto;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'Friend',
-  preferred_language text not null default 'bn',
   theme text not null default 'dark',
   memory_enabled boolean not null default true,
   updated_at timestamptz not null default now()
@@ -41,7 +40,7 @@ create table if not exists public.generated_images (
   user_id uuid not null references auth.users(id) on delete cascade,
   prompt text not null,
   aspect_ratio text not null default '1:1',
-  provider text not null,
+  engine text not null,
   storage_path text,
   created_at timestamptz not null default now()
 );
@@ -61,7 +60,6 @@ create table if not exists public.usage_logs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   feature text not null,
-  model text,
   created_at timestamptz not null default now()
 );
 

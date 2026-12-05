@@ -3,12 +3,11 @@ import type { ChatSession, GeneratedImageItem, MemoryItem, UserSettings } from '
 const CHATS_KEY = 'bhasha_chats_v1';
 const MEMORIES_KEY = 'bhasha_memories_v1';
 const IMAGES_KEY = 'bhasha_images_v1';
-const SETTINGS_KEY = 'bhasha_settings_v1';
+const SETTINGS_KEY = 'bhasha_settings_v2';
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  displayName: 'বন্ধু',
+  displayName: 'Friend',
   theme: 'dark',
-  language: 'bn',
   memoryEnabled: true,
   useWebSearch: false,
   preferredVoice: '',

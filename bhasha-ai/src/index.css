@@ -8,8 +8,6 @@
   --border: rgba(129, 140, 248, 0.28);
   --text: #f8fafc;
   --muted: #94a3b8;
-  --accent-a: #38bdf8;
-  --accent-b: #9333ea;
 }
 
 [data-theme="light"] {
@@ -19,8 +17,6 @@
   --border: rgba(79, 70, 229, 0.2);
   --text: #0f172a;
   --muted: #475569;
-  --accent-a: #2563eb;
-  --accent-b: #7c3aed;
 }
 
 * {

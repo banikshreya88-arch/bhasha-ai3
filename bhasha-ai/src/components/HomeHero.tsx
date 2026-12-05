@@ -15,18 +15,12 @@ import {
 
 interface Props {
   displayName: string;
-  language: 'bn' | 'en';
   composer: ReactNode;
   onAction: (action: 'chat' | 'image' | 'voice' | 'code' | 'study' | 'more') => void;
   onQuick: (target: 'history' | 'favorites' | 'settings' | 'all') => void;
 }
 
-export function HomeHero({ displayName, language, composer, onAction, onQuick }: Props) {
-  const welcome =
-    language === 'bn'
-      ? 'বাংলা, English বা যেকোনো ভাষায় বলুন—লেখা, ছবি ও ভয়েস সব একসাথে।'
-      : 'Think, create, and speak across Bengali, English & more.';
-
+export function HomeHero({ displayName, composer, onAction, onQuick }: Props) {
   const tiles: Array<{
     id: 'chat' | 'image' | 'voice' | 'code' | 'study' | 'more';
     title: string;
@@ -84,10 +78,11 @@ export function HomeHero({ displayName, language, composer, onAction, onQuick }:
         <img src="/bhasha-mascot.svg" alt="BHASHA AI companion" className="col-span-7 w-full h-auto" />
         <div className="col-span-5 glass-card rounded-2xl p-3 text-left shadow-lg">
           <p className="text-sm font-bold">
-            {language === 'bn' ? 'নমস্কার,' : 'Hello,'}{' '}
-            <span className="text-sky-400">{displayName}!</span>
+            Hello, <span className="text-sky-400">{displayName}!</span>
           </p>
-          <p className="text-xs mt-1 leading-relaxed opacity-90">{welcome}</p>
+          <p className="text-xs mt-1 leading-relaxed opacity-90">
+            Think, create, and speak in your own language.
+          </p>
         </div>
       </div>
 

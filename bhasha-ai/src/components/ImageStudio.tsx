@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download, Loader2, Sparkles, X } from 'lucide-react';
 import type { GeneratedImageItem } from '../types';
-import { apiUrl } from '../lib/supabase';
+import { apiUrl } from '../lib/cloudClient';
 
 interface Props {
   open: boolean;
@@ -30,7 +30,12 @@ export function ImageStudio({ open, onClose, history, onSave }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, aspectRatio }),
       });
-      const data = (await res.json()) as { dataUrl?: string; provider?: string; error?: string };
+      const data = (await res.json()) as {
+        dataUrl?: string;
+        refinedPrompt?: string;
+        engine?: string;
+        error?: string;
+      };
       if (!res.ok || !data.dataUrl) {
         setError(data.error || 'Image generation failed.');
         return;
@@ -38,14 +43,15 @@ export function ImageStudio({ open, onClose, history, onSave }: Props) {
       onSave({
         id: crypto.randomUUID(),
         prompt,
+        refinedPrompt: data.refinedPrompt,
         aspectRatio,
         dataUrl: data.dataUrl,
-        provider: data.provider || 'gemini',
+        engine: data.engine || 'BHASHA Studio',
         createdAt: new Date().toISOString(),
       });
       setPrompt('');
     } catch {
-      setError('Server-এ সংযোগ করা যায়নি।');
+      setError('Could not reach the image server.');
     } finally {
       setLoading(false);
     }
@@ -67,7 +73,7 @@ export function ImageStudio({ open, onClose, history, onSave }: Props) {
           rows={3}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="কী ছবি তৈরি করতে চান বিস্তারিত লিখুন..."
+          placeholder="Describe the image in any language..."
           className="w-full glass-card rounded-2xl p-3 text-sm outline-none"
         />
 
@@ -91,7 +97,7 @@ export function ImageStudio({ open, onClose, history, onSave }: Props) {
           className="w-full py-2.5 rounded-full bg-gradient-to-r from-sky-500 to-purple-600 text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-          {loading ? 'তৈরি হচ্ছে...' : 'ছবি তৈরি করুন'}
+          {loading ? 'Creating image...' : 'Generate Image'}
         </button>
 
         {error && <p className="text-xs text-amber-300 bg-amber-500/10 p-3 rounded-xl">{error}</p>}
