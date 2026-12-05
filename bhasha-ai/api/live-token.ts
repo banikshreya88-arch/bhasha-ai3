@@ -13,7 +13,7 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ available: false, reason: 'Voice service is not configured on the server.' }, 500);
   }
 
-  const model = process.env.GEMINI_LIVE_MODEL || 'gemini-2.5-flash-live';
+  const model = process.env.GEMINI_LIVE_MODEL || 'gemini-2.5-flash-native-audio-preview-12-2025';
   const expireTime = new Date(Date.now() + 20 * 60_000).toISOString();
   const newSessionExpireTime = new Date(Date.now() + 90_000).toISOString();
 
@@ -48,7 +48,7 @@ export default async function handler(req: Request): Promise<Response> {
       return jsonResponse(
         {
           available: false,
-          reason: 'Real-time audio channel was rejected for this server key. Try Standard Voice Mode.',
+          reason: `Real-time voice token rejected (${res.status}).`,
         },
         502
       );
