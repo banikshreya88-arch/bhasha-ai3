@@ -1,0 +1,6 @@
+name = "bhasha-ai-edge"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+GEMINI_TEXT_MODEL = "gemini-3.5-flash-lite"

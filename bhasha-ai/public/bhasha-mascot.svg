@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260" role="img" aria-label="BHASHA AI Mascot">
+  <defs>
+    <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#2563eb" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="65%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#e879f9"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="185" cy="216" rx="152" ry="26" fill="none" stroke="url(#ring)" stroke-width="5" opacity="0.8"/>
+  <circle cx="96" cy="126" r="76" fill="url(#orbGlow)"/>
+  <circle cx="96" cy="126" r="50" fill="#0d2b6b" stroke="#60a5fa" stroke-width="2.5"/>
+  <ellipse cx="96" cy="126" rx="48" ry="18" fill="none" stroke="#93c5fd" stroke-width="1" opacity="0.55"/>
+  <ellipse cx="96" cy="126" rx="22" ry="48" fill="none" stroke="#93c5fd" stroke-width="1" opacity="0.55"/>
+  <text x="96" y="131" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="800" fill="#ffffff" letter-spacing="0.4">BHASHA AI</text>
+  <rect x="172" y="164" width="96" height="72" rx="32" fill="url(#shell)"/>
+  <circle cx="220" cy="204" r="20" fill="#0f172a" stroke="#60a5fa" stroke-width="2"/>
+  <text x="220" y="211" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="22" font-weight="800" fill="#e0f2fe">B</text>
+  <path d="M174 188 C142 192, 114 190, 92 178" fill="none" stroke="url(#shell)" stroke-width="20" stroke-linecap="round"/>
+  <rect x="150" y="54" width="140" height="106" rx="44" fill="url(#shell)"/>
+  <rect x="166" y="72" width="108" height="70" rx="28" fill="#070d24" stroke="#38bdf8" stroke-width="2"/>
+  <path d="M184 106 Q196 92 208 106" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+  <path d="M232 106 Q244 92 256 106" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+  <path d="M210 120 Q220 130 230 120" fill="none" stroke="#67e8f9" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="136" y="90" width="16" height="36" rx="8" fill="#38bdf8"/>
+  <rect x="288" y="90" width="16" height="36" rx="8" fill="#a855f7"/>
+</svg>

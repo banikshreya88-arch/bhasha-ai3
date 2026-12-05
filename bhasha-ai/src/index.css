@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg: #06091a;
+  --bg-elevated: rgba(15, 22, 48, 0.86);
+  --surface: rgba(19, 28, 60, 0.72);
+  --border: rgba(129, 140, 248, 0.28);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent-a: #38bdf8;
+  --accent-b: #9333ea;
+}
+
+[data-theme="light"] {
+  --bg: #f4f6fc;
+  --bg-elevated: rgba(255, 255, 255, 0.94);
+  --surface: rgba(255, 255, 255, 0.88);
+  --border: rgba(79, 70, 229, 0.2);
+  --text: #0f172a;
+  --muted: #475569;
+  --accent-a: #2563eb;
+  --accent-b: #7c3aed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+[data-theme="dark"] body {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(37, 99, 235, 0.28), transparent 42%),
+    radial-gradient(circle at 82% 24%, rgba(147, 51, 234, 0.24), transparent 44%),
+    radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.14), transparent 46%),
+    #06091a;
+}
+
+.glass-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+}
+
+.composer-glow {
+  border: 1.5px solid rgba(129, 140, 248, 0.55);
+  box-shadow: 0 0 28px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.markdown-body pre {
+  background: #0b1120;
+  color: #e2e8f0;
+  padding: 12px;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+
+.markdown-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
