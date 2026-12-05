@@ -54,7 +54,7 @@ async function refineVisualPrompt(userPrompt: string, aspectRatio: string): Prom
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const refined = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
-    return refined || userPrompt;
+    return (refined || userPrompt).replace(/^[`"']+|[`"']+$/g, '').trim();
   } catch {
     return userPrompt;
   }
